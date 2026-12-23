@@ -1,0 +1,14 @@
+node_modules/
+.env*
+*.log
+Rose/state/
+Rose/workspace/
+.runtime/
+*.bak
+*.key
+*.pem
+*.enc
+*.sqlite*
+tests/*-fixture-*/
+tests/expansion-modules-*/
+tests/revocation-*/
