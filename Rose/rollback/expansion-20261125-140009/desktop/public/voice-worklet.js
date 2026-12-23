@@ -1,0 +1,10 @@
+class RoseVoiceDetector extends AudioWorkletProcessor {
+ constructor(){super();this.armed=false;this.voiced=false;this.loud=0;this.quiet=0;this.elapsed=0;this.noise=.002;this.levelTime=0;this.speechTime=0;this.port.onmessage=e=>{this.armed=e.data==='listen';this.voiced=false;this.loud=0;this.quiet=0;this.elapsed=0;this.speechTime=0;};}
+ process(inputs,outputs){const samples=inputs[0]?.[0];if(!samples||!this.armed)return true;let sum=0;for(const x of samples)sum+=x*x;const rms=Math.sqrt(sum/samples.length),dt=samples.length/sampleRate;this.elapsed+=dt;this.levelTime+=dt;if(this.levelTime>.05){this.levelTime=0;this.port.postMessage({event:'level',level:Math.min(1,rms*10)});}const threshold=Math.max(.013,this.noise*3.3);if(rms>threshold){this.loud+=dt;this.quiet=0;if(this.voiced)this.speechTime+=dt;if(!this.voiced&&this.loud>.16){this.voiced=true;this.port.postMessage({event:'speech',detectionMs:this.loud*1000});}}else{this.quiet+=dt;if(!this.voiced){this.loud=0;this.noise=this.noise*.995+rms*.005;}}const endpoint=this.speechTime>1.5?.65:.85;if(this.voiced&&(this.quiet>endpoint||this.elapsed>28)){this.armed=false;this.port.postMessage({event:'end',speech:true,silenceMs:this.quiet*1000});}else if(!this.voiced&&this.elapsed>28){this.armed=false;this.port.postMessage({event:'end',speech:false});}return true;}
+}
+registerProcessor('rose-voice-detector',RoseVoiceDetector);
+class RosePcmStream extends AudioWorkletProcessor {
+ constructor(){super();this.buffer=new Int16Array(1600);this.index=0;this.phase=0;this.sum=0;this.count=0;}
+ process(inputs){const samples=inputs[0]?.[0];if(!samples)return true;const ratio=sampleRate/16000;for(const sample of samples){this.sum+=sample;this.count++;this.phase++;if(this.phase>=ratio){this.phase-=ratio;this.buffer[this.index++]=Math.max(-32768,Math.min(32767,Math.round(this.sum/this.count*32767)));this.sum=0;this.count=0;if(this.index===this.buffer.length){this.port.postMessage(this.buffer.buffer,[this.buffer.buffer]);this.buffer=new Int16Array(1600);this.index=0;}}}return true;}
+}
+registerProcessor('rose-pcm-stream',RosePcmStream);

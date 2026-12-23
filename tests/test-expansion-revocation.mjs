@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {createExpansion} from '../Rose/desktop/expansion/registry.mjs';
+const directory=path.resolve('work/revocation-'+randomUUID());
+const folder=path.join(directory,'approved');await fs.mkdir(folder,{recursive:true});
+let started;const began=new Promise(resolve=>started=resolve);const events=[];
+const runtime=await createExpansion({directory:path.join(directory,'store'),key:randomBytes(32),adapters:{apps:async()=>[],emit:(event,data)=>events.push({event,data}),publicData:async()=>{started();await new Promise(r=>setTimeout(r,250));return{news:{items:[]}};}}});
+const run=(module,action,input={})=>runtime.execute({module,action,input});
+const grant=await run('sentinel','grant',{path:folder});await runtime.approve(grant.proposal.id);const rootId=runtime.vault.data.grants[0].id;
+const workflow={name:'Cancellation fixture',nodes:[{id:'watch',type:'trigger',x:0,y:0,config:{kind:'folder',rootId}},{id:'news',type:'action',x:100,y:0,config:{kind:'publicNews'}},{id:'notify',type:'action',x:200,y:0,config:{kind:'notify',text:'Must not emit after revocation'}}],edges:[{from:'watch',to:'news'},{from:'news',to:'notify'}]};
+const saved=await run('flow','save',workflow);const id=saved.data.workflow.id;const activate=await run('flow','activate',{id});await runtime.approve(activate.proposal.id);
+await fs.writeFile(path.join(folder,'trigger.txt'),'fixture');await began;
+await run('sentinel','revoke',{id:rootId});await new Promise(r=>setTimeout(r,350));
+assert.equal(runtime.vault.data.grants.length,0);assert.equal(runtime.vault.data.workflows[0].enabled,false);
+assert.equal((await run('flow','list')).data.active.length,0);
+assert(!events.some(e=>e.event==='module-notification'));
+assert(runtime.vault.data.audit.some(a=>a.action==='background-run'&&a.status==='cancelled'));
+runtime.dispose();console.log('PASS: revocation closes folder watcher, pauses workflow and cancels its in-flight run before downstream notification.');
+

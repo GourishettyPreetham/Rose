@@ -1,0 +1,8 @@
+{
+  "conversationFastPath": true,
+  "geminiRatesUsdPerMillion": {
+    "gemini-3.1-flash-lite": { "inputPerMillion": null, "outputPerMillion": null },
+    "gemini-4-argon": { "inputPerMillion": null, "outputPerMillion": null }
+  },
+  "notes": "Same configured Gemini model and Sarah voice. Realtime STT remains an explicit per-browser opt-in. Enter your actual Gemini account rates for estimates; no rates are guessed."
+}

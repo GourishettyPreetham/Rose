@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';
+import {validateAgentRequest,safeAgentResult} from '../Rose/desktop/expansion/agent-policy.mjs';
+for(const value of [{module:'sentinel',action:'grant',input:{path:'C:\\'}},{module:'sentinel',action:'resolveOpenClaw'},{module:'nexus',action:'launch'},{module:'gravity',action:'approve'},{module:'flow',action:'activate'},{module:'nexus',action:'calculate',endpoint:'https://evil.invalid'}])assert.throws(()=>validateAgentRequest(value));
+assert.equal(validateAgentRequest({module:'flow',action:'run',input:{id:'test',dryRun:false}}).input.dryRun,true);
+const value=safeAgentResult({module:'recall',summary:'private phrase',private:true,data:{matches:[{relative:'private-passwords.txt',snippet:'secret fixture'}],notes:[{text:'private note'}]}});assert(!JSON.stringify(value).includes('private-passwords'));assert(!JSON.stringify(value).includes('secret fixture'));assert(!JSON.stringify(value).includes('private note'));assert.equal(value.data.matches,1);console.log('PASS: agent bridge excludes launches, permission grants, approval execution, workflow activation, arbitrary endpoints and private document output; Flow agent runs are forced dry-run.');
+

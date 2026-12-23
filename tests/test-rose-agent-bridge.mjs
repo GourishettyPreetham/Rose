@@ -1,0 +1,5 @@
+import fs from 'node:fs/promises';import assert from 'node:assert/strict';
+import {conversation} from './benchmark-client.mjs';
+const result=await conversation('For this harmless integration test, use the rose__rose_modules tool with module nexus, action calculate, input expression 7*8. Do not use exec or any other tool. Reply only with the numeric result.');
+const response=await fetch('http://127.0.0.1:18888/api/expansion/run',{method:'POST',headers:{'Content-Type':'application/json','X-Rose-Request':'1'},body:'{"module":"sentinel","action":"snapshot","input":{}}'}),security=await response.json();const tools=security.data.openClaw.toolTimeline.map(t=>t.name);const used=tools.some(n=>n.includes('rose_modules'));await fs.writeFile('work/expansion-agent-verification.json',JSON.stringify({at:new Date().toISOString(),usedModuleTool:used,tools,latency:result},null,2));assert(used,'The gateway did not expose/use the Rose MCP module tool');console.log({gatewayModuleToolUsed:used,...result});
+

@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {localCommand,conversationIntent} from '../Rose/desktop/public/command-router.js';
+import {dashboardCommand} from '../Rose/desktop/public/dashboard-commands.js';
+import {PhraseBuffer,StreamingSpeech} from '../Rose/desktop/public/streaming-speech.js';
+import {parseSse,streamGemini} from '../Rose/desktop/gemini-stream.mjs';
+for(const command of ['Rose, what time is it?','Rose, tell me the time.'])assert.equal(localCommand(command)?.type,'time');
+for(const command of ['Do not mute the volume','Open settings and delete my files','Stop speaking and send my password'])assert.equal(localCommand(command),null);
+for(const command of ['Rose, explain artificial intelligence.','In two short sentences, explain artificial intelligence. Do not use tools.','Hello'])assert(conversationIntent(command),command);
+for(const command of ['Explain my private files','What is the latest weather?','Read this tab','Explain that','Remember my name','Download a game','Search for photos'])assert(!conversationIntent(command),command);
+assert.equal(dashboardCommand("Don't open the world dashboard"),null);assert.equal(dashboardCommand('Explain artificial intelligence',true),null);
+const b=new PhraseBuffer();assert.deepEqual(b.feed('Artificial intelligence helps computers'),[]);const line='Artificial intelligence helps computers recognize patterns. It helps solve problems.';const first=b.feed(line);assert.equal([...first,...b.feed(line,true)].join(' '),line);assert.deepEqual(b.feed(line,true),[]);assert.deepEqual(b.feed('Rewritten answer.',true),[]);
+const code=new PhraseBuffer();assert.deepEqual(code.feed('```sh\ndelete everything\n```',true),[]);
+const encode=new TextEncoder();const data='data: {"one":1}\r\n\r\ndata: {"two":2}\r\n\r\n';const chunks=new ReadableStream({start(c){for(let i=0;i<data.length;i+=3)c.enqueue(encode.encode(data.slice(i,i+3)));c.close();}});const parsed=[];for await(const frame of parseSse(chunks))parsed.push(frame);assert.deepEqual(parsed,[{one:1},{two:2}]);
+const fake=async()=>new Response('data: {"candidates":[{"content":{"parts":[{"text":"secret","thought":true},{"text":"Visible sentence."}]}}]}\n\n',{headers:{'Content-Type':'text/event-stream'}});let visible='';await streamGemini({key:'test',model:'gemini-test',system:'test',contents:[],onText:t=>visible=t,fetcher:fake});assert.equal(visible,'Visible sentence.');
+for(const status of [429,500])await assert.rejects(()=>streamGemini({key:'test',model:'gemini-test',system:'',contents:[],onText:()=>{},fetcher:async()=>new Response('',{status})}));
+const cancel=new AbortController();cancel.abort();await assert.rejects(()=>streamGemini({key:'test',model:'gemini-test',system:'',contents:[],onText:()=>{},signal:cancel.signal,fetcher:async(_,o)=>{o.signal.throwIfAborted();}}));
+const messages=[],types={};class AudioWorkletProcessor{constructor(){this.port={postMessage:m=>messages.push(m),onmessage:null};}}
+vm.runInNewContext(fs.readFileSync('Rose/desktop/public/voice-worklet.js','utf8'),{AudioWorkletProcessor,sampleRate:48000,registerProcessor:(name,C)=>types[name]=C});
+const detector=new types['rose-voice-detector']();detector.port.onmessage({data:'listen'});const feed=(seconds,amp)=>{for(let i=0;i<seconds*48000/128;i++){const frame=new Float32Array(128);for(let j=0;j<128;j++)frame[j]=Math.sin((i*128+j)*.04)*amp;detector.process([[frame]],[]);}};
+feed(1,0);feed(.8,.08);feed(1,0);const events=messages.filter(m=>m.event!=='level');assert.equal(events[0].event,'speech');assert.equal(events[1].event,'end');assert(events[0].detectionMs>=160&&events[0].detectionMs<170);assert(events[1].silenceMs>=850&&events[1].silenceMs<860);
+messages.length=0;const pcm=new types['rose-pcm-stream']();for(let i=0;i<40;i++)pcm.process([[new Float32Array(128).fill(.1)]]);assert(messages.some(m=>m.byteLength===3200));
+const speech=new StreamingSpeech();speech.start();const generation=speech.generation;speech.stop();assert(speech.generation>generation);assert.equal(speech.active,false);
+const originalFetch=globalThis.fetch;let failures=0;globalThis.fetch=async()=>new Response('',{status:502});const broken=new StreamingSpeech({onError:()=>failures++});broken.start();broken.enqueue('A visible answer remains available if voice fails.');await new Promise(r=>setTimeout(r,10));assert.equal(failures,1);assert.equal(broken.active,false);
+let concurrent=0,aborted=0;globalThis.fetch=(_,options)=>{concurrent++;return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>{aborted++;reject(new DOMException('Aborted','AbortError'));},{once:true}));};const slow=new StreamingSpeech();slow.start();for(let i=0;i<10;i++)slow.enqueue('Pending phrase number '+i+'.');assert.equal(concurrent,2);slow.stop();await new Promise(r=>setTimeout(r,5));assert.equal(aborted,2);assert.equal(slow.active,false);globalThis.fetch=originalFetch;
+let sourceFinished=false,receivedBeforeCompletion=false;const delayed=new ReadableStream({async start(c){c.enqueue(encode.encode('data: {"candidates":[{"content":{"parts":[{"text":"First complete phrase. "}]}}]}\n\n'));await new Promise(r=>setTimeout(r,30));sourceFinished=true;c.enqueue(encode.encode('data: {"candidates":[{"content":{"parts":[{"text":"Second complete phrase."}]}}]}\n\n'));c.close();}});await streamGemini({key:'test',model:'gemini-test',system:'',contents:[],fetcher:async()=>new Response(delayed),onText:()=>{if(!sourceFinished)receivedBeforeCompletion=true;}});assert(receivedBeforeCompletion);
+const long=new PhraseBuffer(),sentences=Array.from({length:100},(_,i)=>'This is a sufficiently long natural sentence number '+i+'.').join(' ');const spoken=[...long.feed(sentences),...long.feed(sentences,true)].join(' ');assert.equal(spoken,sentences);
+console.log('PASS: strict routing, ambiguity fallback, phrase ordering/deduplication, hidden-reasoning exclusion, split CRLF SSE, Gemini failure/cancellation, VAD, PCM resampling, speech cancellation.');
+console.log('PASS: ElevenLabs failure fallback, bounded two-request prefetch, cancellation during slow network, incremental delivery before stream completion, long response ordering.');
+

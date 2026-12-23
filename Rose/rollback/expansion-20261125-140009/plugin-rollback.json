@@ -1,0 +1,9 @@
+{
+  "plugin": "Rose/plugins/rose-modules",
+  "before": {
+    "entry": null,
+    "paths": null,
+    "allow": null,
+    "alsoAllow": null
+  }
+}

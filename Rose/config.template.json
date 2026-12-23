@@ -1,0 +1,164 @@
+{
+  "agents": {
+    "defaults": {
+      "authInheritance": {
+        "agentId": "main"
+      },
+      "workspace": "@workspace",
+      "model": "google/gemini-3.1-flash-lite",
+      "skipBootstrap": true,
+      "thinkingDefault": "off",
+      "utilityModel": {
+        "primary": "google/gemini-3.5-flash-lite",
+        "fallbacks": [
+          "google/gemini-3.1-flash-lite"
+        ]
+      },
+      "decisionModel": "google/gemini-decision-1"
+    },
+    "entries": {
+      "rose": {
+        "name": "Rose",
+        "workspace": "@workspace",
+        "agentDir": "@agent",
+        "identity": {
+          "name": "Rose",
+          "emoji": "\ud83c\udf39"
+        },
+        "decisionModel": "google/gemini-decision-1"
+      }
+    }
+  },
+  "plugins": {
+    "entries": {
+      "anthropic": {
+        "config": {
+          "sessionCatalog": {
+            "enabled": false
+          }
+        }
+      },
+      "codex": {
+        "config": {
+          "sessionCatalog": {
+            "enabled": false
+          }
+        }
+      },
+      "google": {
+        "enabled": true
+      },
+      "elevenlabs": {
+        "enabled": true
+      },
+      "cua-computer": {
+        "enabled": true
+      },
+      "browser": {
+        "enabled": true
+      },
+      "rose-modules": {
+        "enabled": false
+      }
+    },
+    "load": {
+      "paths": []
+    }
+  },
+  "gateway": {
+    "mode": "local",
+    "auth": {
+      "mode": "token",
+      "token": "@token"
+    },
+    "port": 18789,
+    "bind": "loopback",
+    "tailscale": {
+      "mode": "off"
+    }
+  },
+  "tools": {
+    "profile": "full",
+    "media": {
+      "models": [
+        {
+          "provider": "elevenlabs",
+          "model": "scribe_v2",
+          "capabilities": [
+            "audio"
+          ]
+        }
+      ],
+      "audio": {
+        "enabled": true
+      }
+    },
+    "alsoAllow": [
+      "rose__rose_modules"
+    ]
+  },
+  "hooks": {
+    "internal": {
+      "entries": {
+        "session-memory": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "tts": {
+    "auto": "off",
+    "provider": "elevenlabs",
+    "providers": {
+      "elevenlabs": {
+        "modelId": "eleven_multilingual_v2",
+        "speakerVoiceId": "EXAVITQu4vr4xnSDxMaL"
+      }
+    }
+  },
+  "talk": {
+    "provider": "elevenlabs",
+    "providers": {
+      "elevenlabs": {
+        "modelId": "eleven_multilingual_v2",
+        "voiceId": "EXAVITQu4vr4xnSDxMaL"
+      }
+    }
+  },
+  "browser": {
+    "enabled": true,
+    "headless": false,
+    "defaultProfile": "edge",
+    "profiles": {
+      "edge": {
+        "driver": "existing-session",
+        "attachOnly": true,
+        "userDataDir": "@edge"
+      }
+    },
+    "snapshotDefaults": {
+      "mode": "efficient"
+    },
+    "attachOnly": true
+  },
+  "mcp": {
+    "servers": {
+      "rose": {
+        "enabled": true,
+        "transport": "stdio",
+        "command": "@node",
+        "args": [
+          "@mcp"
+        ],
+        "cwd": "@desktop",
+        "toolFilter": {
+          "include": [
+            "rose_modules"
+          ]
+        },
+        "connectionTimeoutMs": 10000,
+        "requestTimeoutMs": 30000
+      }
+    }
+  }
+}

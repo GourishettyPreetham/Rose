@@ -1,0 +1,5 @@
+class RoseVoiceDetector extends AudioWorkletProcessor {
+ constructor(){super();this.armed=false;this.voiced=false;this.loud=0;this.quiet=0;this.elapsed=0;this.noise=.002;this.port.onmessage=e=>{this.armed=e.data==='listen';this.voiced=false;this.loud=0;this.quiet=0;this.elapsed=0;};}
+ process(inputs,outputs){const samples=inputs[0]?.[0];if(!samples||!this.armed)return true;let sum=0;for(const x of samples)sum+=x*x;const rms=Math.sqrt(sum/samples.length),dt=samples.length/sampleRate;this.elapsed+=dt;const threshold=Math.max(.013,this.noise*3.3);if(rms>threshold){this.loud+=dt;this.quiet=0;if(!this.voiced&&this.loud>.12){this.voiced=true;this.port.postMessage({event:'speech'});}}else{this.quiet+=dt;if(!this.voiced)this.noise=this.noise*.995+rms*.005;}if(this.voiced&&(this.quiet>.8||this.elapsed>28)){this.armed=false;this.port.postMessage({event:'end',speech:true});}else if(!this.voiced&&this.elapsed>28){this.armed=false;this.port.postMessage({event:'end',speech:false});}return true;}
+}
+registerProcessor('rose-voice-detector',RoseVoiceDetector);
